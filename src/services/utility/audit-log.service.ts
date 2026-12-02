@@ -52,7 +52,7 @@ export async function recordAuditLog(input: RecordAuditLogInput): Promise<Record
 }
 
 export async function getRecentAuditLogs(limit = 10): Promise<AuditLogItem[]> {
-  const safeLimit = Math.min(Math.max(limit, 1), 50);
+  const safeLimit = Number.isFinite(limit) ? Math.min(Math.max(Math.trunc(limit), 1), 50) : 10;
   const rows = await query<{
     id: string;
     actor_id: string;

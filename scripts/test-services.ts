@@ -77,7 +77,27 @@ async function run() {
     (err: unknown) => err instanceof AppError && err.statusCode === 404
   );
 
-  // TC-04 / TC-05: FAILED (401 / 403) — auth failure stops orchestration immediately
+  // TC-04: FAILED (401) — unauthorized auth failure stops orchestration immediately
+  await assert.rejects(
+    () =>
+      executeDeleteMasterLabel("lbl-tiktok", "", {
+        verifyAdminToken: async () => {
+          throw new AppError(401, "UNAUTHORIZED", "Token tidak valid atau tidak disediakan.");
+        },
+        verifyLabelDeletion: async () => {
+          throw new Error("Should not verify label when unauthorized");
+        },
+        deleteLabelById: async () => {
+          throw new Error("Should not delete label when unauthorized");
+        },
+        recordAuditLog: async () => {
+          throw new Error("Should not audit when unauthorized");
+        },
+      }),
+    (err: unknown) => err instanceof AppError && err.statusCode === 401 && err.code === "UNAUTHORIZED"
+  );
+
+  // TC-05: FAILED (403) — forbidden auth failure stops orchestration immediately
   await assert.rejects(
     () =>
       executeDeleteMasterLabel("lbl-tiktok", "manager-token", {
@@ -94,7 +114,7 @@ async function run() {
           throw new Error("Should not audit when forbidden");
         },
       }),
-    (err: unknown) => err instanceof AppError && err.statusCode === 403
+    (err: unknown) => err instanceof AppError && err.statusCode === 403 && err.code === "FORBIDDEN"
   );
 
   console.log("PASS: scripts/test-services.ts");
