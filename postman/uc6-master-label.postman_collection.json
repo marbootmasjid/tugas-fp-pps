@@ -1,0 +1,142 @@
+{
+  "info": {
+    "name": "UAS PPS — Modul 7 UC 6 (Delete Master Label SOA)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "adminToken", "value": "" },
+    { "key": "managerToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "0. Auth Helper",
+      "item": [
+        {
+          "name": "Login Admin (Save adminToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.success && json.data?.accessToken) {",
+                  "  pm.collectionVariables.set('adminToken', json.data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"admin@kantor.id\"\n}" },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "Login Manager (Save managerToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.success && json.data?.accessToken) {",
+                  "  pm.collectionVariables.set('managerToken', json.data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"manager@kantor.id\"\n}" },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Main Service Test Cases (DeleteMasterLabelService)",
+      "item": [
+        {
+          "name": "TC-01 SUCCESS (200) — Delete lbl-linkedin",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/master-labels/lbl-linkedin"
+          }
+        },
+        {
+          "name": "TC-02 FAILED (409) — Label In Use (lbl-instagram)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/master-labels/lbl-instagram"
+          }
+        },
+        {
+          "name": "TC-03 FAILED (404) — Label Not Found",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/master-labels/lbl-tidak-ada"
+          }
+        },
+        {
+          "name": "TC-04 FAILED (401) — Missing Token",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/master-labels/lbl-tiktok"
+          }
+        },
+        {
+          "name": "TC-05 FAILED (403) — Non-ADMIN Role (Manager)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/master-labels/lbl-tiktok"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Underlying SOA Services",
+      "item": [
+        {
+          "name": "LabelService — GET All Labels",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/labels" }
+        },
+        {
+          "name": "LabelService — GET Label Detail",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/labels/lbl-instagram" }
+        },
+        {
+          "name": "TaskService — GET Active Tasks by Label",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/tasks?labelId=lbl-instagram" }
+        },
+        {
+          "name": "VerifyLabelDeletionService — POST Verify",
+          "request": { "method": "POST", "url": "{{baseUrl}}/api/v1/validations/label-deletion/lbl-instagram" }
+        },
+        {
+          "name": "AuthService — POST Verify Admin",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/v1/auth/verify-admin"
+          }
+        },
+        {
+          "name": "AuditLogService — GET Recent Logs",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/audit-logs?limit=10" }
+        }
+      ]
+    }
+  ]
+}
