@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CheckCircle2,
   ClipboardList,
@@ -37,15 +37,34 @@ export default function MasterLabelUC6Page() {
   const [deleteError, setDeleteError] = useState<DeleteErrorState | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
+  const sessionSeqRef = useRef(0);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
   const showToast = useCallback((type: "success" | "error", text: string) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
     setToast({ type, text });
-    setTimeout(() => setToast(null), 5000);
+    toastTimerRef.current = setTimeout(() => {
+      toastTimerRef.current = null;
+      setToast(null);
+    }, 5000);
   }, []);
 
   const switchSession = useCallback(
     async (mode: SessionMode) => {
+      const seq = ++sessionSeqRef.current;
       setSessionMode(mode);
       if (mode === "NONE") {
+        setAuthLoading(false);
         setAccessToken(null);
         setActiveUser(null);
         return;
@@ -60,15 +79,19 @@ export default function MasterLabelUC6Page() {
           body: JSON.stringify({ email }),
         });
         const json = await res.json();
+        if (seq !== sessionSeqRef.current) return;
         if (!res.ok || !json.success) {
           throw new Error(json.error?.message || "Gagal login demo.");
         }
         setAccessToken(json.data.accessToken);
         setActiveUser(json.data.user);
       } catch (err) {
+        if (seq !== sessionSeqRef.current) return;
         showToast("error", err instanceof Error ? err.message : "Gagal mengatur sesi demo.");
       } finally {
-        setAuthLoading(false);
+        if (seq === sessionSeqRef.current) {
+          setAuthLoading(false);
+        }
       }
     },
     [showToast]

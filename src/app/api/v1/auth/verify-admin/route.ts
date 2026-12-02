@@ -6,8 +6,8 @@ export async function POST(request: NextRequest) {
   try {
     let token = extractBearerToken(request.headers.get("authorization"));
     if (!token) {
-      const body = (await request.json().catch(() => null)) as { accessToken?: string } | null;
-      token = body?.accessToken ?? null;
+      const body = (await request.json().catch(() => null)) as { accessToken?: unknown } | null;
+      token = typeof body?.accessToken === "string" ? body.accessToken : null;
     }
 
     const result = await verifyAdminToken(token);

@@ -4,9 +4,13 @@ import { loginByEmail } from "@/services/utility/auth.service";
 
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json().catch(() => null)) as { email?: string } | null;
-    if (!body?.email) {
-      throw new AppError(400, "BAD_REQUEST", "Body JSON harus berisi field email.");
+    const body = (await request.json().catch(() => null)) as { email?: unknown } | null;
+    if (typeof body?.email !== "string" || body.email.trim().length === 0) {
+      throw new AppError(
+        400,
+        "BAD_REQUEST",
+        "Body JSON harus berisi field email bertipe string."
+      );
     }
 
     const result = await loginByEmail(body.email);

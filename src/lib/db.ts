@@ -26,6 +26,10 @@ function getPool(): Pool {
     idleTimeoutMillis: 15000,
   });
 
+  pool.on("error", (err) => {
+    console.error("[DB_POOL_ERROR]", err);
+  });
+
   globalThis.__pgPool = pool;
   return pool;
 }
