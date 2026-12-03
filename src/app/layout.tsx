@@ -3,9 +3,8 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Modul 7 UC 6 — Penghapusan Data Master Label (SOA)",
-  description:
-    "Implementasi Server-Side & Client-Side Use Case 6: Penghapusan Data Master Kategori/Label dengan Arsitektur 4-Layer SOA.",
+  title: "Content Hub — Data Master",
+  description: "Sistem Manajemen Konten Pemasaran — Manajemen Data Master Kategori & Label.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

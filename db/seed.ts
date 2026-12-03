@@ -52,7 +52,7 @@ async function seed() {
     await pool.query(
       `INSERT INTO activity_logs (id, actor_id, action, module, payload) VALUES
         ('log-seed-001', 'usr-admin-1', 'SEED_INIT', 'MASTER_LABEL', $1::jsonb)`,
-      [JSON.stringify({ message: "Inisialisasi data demo UC 6 (4 label, 4 tugas)" })]
+      [JSON.stringify({ message: "Sistem berhasil diinisialisasi dengan 4 kategori label standar." })]
     );
 
     console.log("Seed selesai: 2 users, 4 master_labels, 4 content_tasks, 4 task_labels, 1 activity_log.");

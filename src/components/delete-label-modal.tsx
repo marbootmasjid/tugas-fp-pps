@@ -30,7 +30,11 @@ export default function DeleteLabelModal({
   const isConflict = errorState?.statusCode === 409;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+    >
       <div className="w-full max-w-lg rounded-2xl bg-white shadow-xl border border-slate-200 overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
           <div className="flex items-center gap-2.5">
@@ -42,7 +46,7 @@ export default function DeleteLabelModal({
               {isConflict ? <ShieldAlert className="w-5 h-5" /> : <Trash2 className="w-5 h-5" />}
             </div>
             <h2 className="text-base font-semibold text-slate-900">
-              {isConflict ? "Penghapusan Diblokir (HTTP 409)" : "Konfirmasi Hapus Permanen"}
+              {isConflict ? "Label Tidak Dapat Dihapus" : "Hapus Label"}
             </h2>
           </div>
           <button
@@ -64,9 +68,9 @@ export default function DeleteLabelModal({
             />
             <div className="min-w-0">
               <p className="text-sm font-semibold text-slate-900">{label.name}</p>
-              <p className="text-xs text-slate-500">
-                ID: <code>{label.id}</code> · {label.activeTaskCount} tugas aktif terikat
-              </p>
+              {label.description && (
+                <p className="text-xs text-slate-500 truncate">{label.description}</p>
+              )}
             </div>
           </div>
 
@@ -74,35 +78,31 @@ export default function DeleteLabelModal({
             <div className="flex items-start gap-2.5 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">
               <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
               <p>
-                Tindakan ini akan menghapus label <strong>&quot;{label.name}&quot;</strong> secara
-                permanen dari basis data dan mencatat aksi ini ke <code>Activity_Logs</code>.
+                Apakah Anda yakin ingin menghapus label{" "}
+                <strong>&quot;{label.name}&quot;</strong>? Tindakan ini bersifat permanen dan tidak
+                dapat dibatalkan.
               </p>
             </div>
           )}
 
           {errorState && (
             <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wide text-red-700">
-                  HTTP {errorState.statusCode} · {errorState.code}
-                </span>
-              </div>
               <p className="text-sm text-red-800">{errorState.message}</p>
 
               {errorState.blockingTasks && errorState.blockingTasks.length > 0 && (
                 <div className="space-y-2 pt-1">
                   <p className="text-xs font-semibold text-slate-700">
-                    Daftar Tugas Aktif Terkait (Hubungi Manager/Creator untuk melepas label):
+                    Tugas aktif yang masih menggunakan label ini:
                   </p>
                   <ul className="divide-y divide-red-100 rounded-lg border border-red-200 bg-white">
                     {errorState.blockingTasks.map((task) => (
-                      <li key={task.id} className="px-3 py-2 text-xs flex items-center justify-between gap-2">
-                        <div>
-                          <p className="font-medium text-slate-800">
-                            <span className="font-mono text-slate-500 mr-1.5">{task.id}</span>
-                            {task.title}
-                          </p>
-                          <p className="text-slate-500">Assignee: {task.assigneeName}</p>
+                      <li
+                        key={task.id}
+                        className="px-3 py-2.5 text-xs flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium text-slate-800 truncate">{task.title}</p>
+                          <p className="text-slate-500 mt-0.5">Penanggung jawab: {task.assigneeName}</p>
                         </div>
                         <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800">
                           {task.status}
@@ -110,6 +110,9 @@ export default function DeleteLabelModal({
                       </li>
                     ))}
                   </ul>
+                  <p className="text-xs text-slate-600">
+                    Lepaskan label dari tugas terkait terlebih dahulu sebelum menghapus.
+                  </p>
                 </div>
               )}
             </div>
@@ -132,7 +135,7 @@ export default function DeleteLabelModal({
               disabled={isDeleting}
               className="px-4 py-2 text-sm font-medium rounded-lg bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
             >
-              {isDeleting ? "Memproses..." : "Ya, Hapus Permanen"}
+              {isDeleting ? "Menghapus..." : "Hapus Permanen"}
             </button>
           )}
         </div>
