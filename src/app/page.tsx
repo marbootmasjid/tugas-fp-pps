@@ -13,7 +13,7 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
-import AppShell, { type ActivePage, type SessionMode } from "@/components/app-shell";
+import AppShell, { type ActivePage } from "@/components/app-shell";
 import DeleteLabelModal, { type DeleteErrorState } from "@/components/delete-label-modal";
 import type { AuditLogItem, BlockingTask, MasterLabelItem, UserRecord } from "@/types/uc6";
 
@@ -50,10 +50,8 @@ function formatDateTime(iso: string): string {
 
 export default function AdminWorkspacePage() {
   const [activePage, setActivePage] = useState<ActivePage>("master");
-  const [sessionMode, setSessionMode] = useState<SessionMode>("ADMIN");
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [activeUser, setActiveUser] = useState<UserRecord | null>(null);
-  const [authLoading, setAuthLoading] = useState(false);
 
   const [labels, setLabels] = useState<MasterLabelItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
@@ -66,7 +64,6 @@ export default function AdminWorkspacePage() {
   const [deleteError, setDeleteError] = useState<DeleteErrorState | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
-  const sessionSeqRef = useRef(0);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = useCallback((type: "success" | "error", text: string) => {
@@ -87,44 +84,6 @@ export default function AdminWorkspacePage() {
       }
     };
   }, []);
-
-  const switchSession = useCallback(
-    async (mode: SessionMode) => {
-      const seq = ++sessionSeqRef.current;
-      setSessionMode(mode);
-      if (mode === "NONE") {
-        setAccessToken(null);
-        setActiveUser(null);
-        setAuthLoading(false);
-        return;
-      }
-
-      setAuthLoading(true);
-      try {
-        const email = mode === "ADMIN" ? "admin@kantor.id" : "manager@kantor.id";
-        const res = await fetch("/api/v1/auth/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email }),
-        });
-        const json = await res.json();
-        if (seq !== sessionSeqRef.current) return;
-        if (!res.ok || !json.success) {
-          throw new Error(json.error?.message || "Gagal memuat sesi pengguna.");
-        }
-        setAccessToken(json.data.accessToken);
-        setActiveUser(json.data.user);
-      } catch (err) {
-        if (seq !== sessionSeqRef.current) return;
-        showToast("error", err instanceof Error ? err.message : "Gagal memuat sesi pengguna.");
-      } finally {
-        if (seq === sessionSeqRef.current) {
-          setAuthLoading(false);
-        }
-      }
-    },
-    [showToast]
-  );
 
   const fetchData = useCallback(
     async (keyword = "") => {
@@ -155,10 +114,36 @@ export default function AdminWorkspacePage() {
     [showToast]
   );
 
+  // Initialize authenticated Admin session (Modul 5 auth guard handled out of UC 6 scope)
   useEffect(() => {
-    void switchSession("ADMIN");
+    let cancelled = false;
+
+    async function initSession() {
+      try {
+        const res = await fetch("/api/v1/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: "admin@kantor.id" }),
+        });
+        const json = await res.json();
+        if (!cancelled && res.ok && json.success) {
+          setAccessToken(json.data.accessToken);
+          setActiveUser(json.data.user);
+        }
+      } catch {
+        if (!cancelled) {
+          showToast("error", "Gagal menginisialisasi sesi admin.");
+        }
+      }
+    }
+
+    void initSession();
     void fetchData();
-  }, [switchSession, fetchData]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchData, showToast]);
 
   function openDeleteDialog(label: MasterLabelItem) {
     setDeleteError(null);
@@ -232,10 +217,7 @@ export default function AdminWorkspacePage() {
           void fetchData(search);
         }
       }}
-      sessionMode={sessionMode}
       activeUser={activeUser}
-      authLoading={authLoading}
-      onSwitchSession={(mode) => void switchSession(mode)}
     >
       <div className="space-y-6">
         {/* Toast Notification */}
@@ -390,7 +372,7 @@ export default function AdminWorkspacePage() {
           </>
         ) : (
           <>
-            {/* Global Activity Logs View — accessed via sidebar menu */}
+            {/* Global Activity Logs View */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h1 className="text-2xl font-bold text-slate-900">Log Aktivitas Global</h1>

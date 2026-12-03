@@ -1,29 +1,15 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import {
-  ArrowLeftRight,
-  Bell,
-  Home,
-  Megaphone,
-  Menu,
-  Shield,
-  Tags,
-  Users,
-  X,
-} from "lucide-react";
+import { Bell, Home, Megaphone, Menu, Shield, Tags, Users, X } from "lucide-react";
 import type { UserRecord } from "@/types/uc6";
 
-export type SessionMode = "ADMIN" | "MANAGER" | "NONE";
 export type ActivePage = "master" | "logs";
 
 interface AppShellProps {
   activePage: ActivePage;
   onSelectPage: (page: ActivePage) => void;
-  sessionMode: SessionMode;
   activeUser: UserRecord | null;
-  authLoading: boolean;
-  onSwitchSession: (mode: SessionMode) => void;
   children: ReactNode;
 }
 
@@ -45,16 +31,13 @@ function getInitials(name: string): string {
 export default function AppShell({
   activePage,
   onSelectPage,
-  sessionMode,
   activeUser,
-  authLoading,
-  onSwitchSession,
   children,
 }: AppShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const displayName = activeUser?.name ?? "Tamu";
-  const displayRole = activeUser ? (ROLE_LABELS[activeUser.role] ?? activeUser.role) : "Guest";
+  const displayName = activeUser?.name ?? "Rayhan Admin";
+  const displayRole = activeUser ? (ROLE_LABELS[activeUser.role] ?? activeUser.role) : "Admin";
   const currentBreadcrumb = activePage === "master" ? "Data Master" : "Log Aktivitas Global";
 
   const navItems: Array<{
@@ -131,39 +114,6 @@ export default function AppShell({
           );
         })}
       </nav>
-
-      {/* Role Switcher */}
-      <div className="px-3 py-3 border-t border-white/10">
-        <div className="flex items-center justify-between gap-1.5 mb-2 px-2">
-          <span className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-            <ArrowLeftRight className="w-3.5 h-3.5 text-slate-500" />
-            Ganti Role
-          </span>
-          {authLoading && <span className="text-[10px] text-primary-400">...</span>}
-        </div>
-        <div className="grid grid-cols-3 gap-1">
-          {(
-            [
-              { mode: "ADMIN", label: "Admin" },
-              { mode: "MANAGER", label: "Manager" },
-              { mode: "NONE", label: "Tamu" },
-            ] as { mode: SessionMode; label: string }[]
-          ).map(({ mode, label }) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => onSwitchSession(mode)}
-              className={`text-xs py-1.5 rounded-md font-medium transition-colors ${
-                sessionMode === mode
-                  ? "bg-primary-600 text-white"
-                  : "text-slate-400 hover:bg-white/10 hover:text-slate-200"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
 
       {/* User Profile Footer */}
       <div className="px-3 py-4 border-t border-white/10">
