@@ -6,7 +6,6 @@ import {
   Download,
   Pencil,
   Plus,
-  RefreshCw,
   Search,
   Shield,
   Tags,
@@ -85,36 +84,31 @@ export default function AdminWorkspacePage() {
     };
   }, []);
 
-  const fetchData = useCallback(
-    async (keyword = "") => {
-      setLoading(true);
-      try {
-        const qs = keyword.trim() ? `?search=${encodeURIComponent(keyword.trim())}` : "";
-        const [labelsRes, logsRes] = await Promise.all([
-          fetch(`/api/v1/labels${qs}`),
-          fetch("/api/v1/audit-logs?limit=25"),
-        ]);
-        const labelsJson = await labelsRes.json();
-        const logsJson = await logsRes.json();
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [labelsRes, logsRes] = await Promise.all([
+        fetch("/api/v1/labels"),
+        fetch("/api/v1/audit-logs?limit=25"),
+      ]);
+      const labelsJson = await labelsRes.json();
+      const logsJson = await logsRes.json();
 
-        if (!labelsRes.ok || !labelsJson.success) {
-          throw new Error(labelsJson.error?.message || "Gagal memuat data label.");
-        }
-        setLabels(labelsJson.data);
-
-        if (logsRes.ok && logsJson.success) {
-          setAuditLogs(logsJson.data);
-        }
-      } catch (err) {
-        showToast("error", err instanceof Error ? err.message : "Gagal terhubung ke server.");
-      } finally {
-        setLoading(false);
+      if (!labelsRes.ok || !labelsJson.success) {
+        throw new Error(labelsJson.error?.message || "Gagal memuat data label.");
       }
-    },
-    [showToast]
-  );
+      setLabels(labelsJson.data);
 
-  // Initialize authenticated Admin session (Modul 5 auth guard handled out of UC 6 scope)
+      if (logsRes.ok && logsJson.success) {
+        setAuditLogs(logsJson.data);
+      }
+    } catch (err) {
+      showToast("error", err instanceof Error ? err.message : "Gagal terhubung ke server.");
+    } finally {
+      setLoading(false);
+    }
+  }, [showToast]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -186,7 +180,7 @@ export default function AdminWorkspacePage() {
 
       setSelectedLabel(null);
       showToast("success", `Label "${label.name}" berhasil dihapus.`);
-      await fetchData(search);
+      await fetchData();
     } catch {
       setDeleteError({
         statusCode: 500,
@@ -197,6 +191,16 @@ export default function AdminWorkspacePage() {
       setIsDeleting(false);
     }
   }
+
+  // ponytail: instant client-side filter on fetched labels avoids debounce timers & refresh button
+  const filteredLabels = labels.filter((label) => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (
+      label.name.toLowerCase().includes(q) ||
+      (label.description ?? "").toLowerCase().includes(q)
+    );
+  });
 
   const filteredLogs = auditLogs.filter((log) => {
     if (!logSearch.trim()) return true;
@@ -214,126 +218,92 @@ export default function AdminWorkspacePage() {
       onSelectPage={(page) => {
         setActivePage(page);
         if (page === "logs") {
-          void fetchData(search);
+          void fetchData();
         }
       }}
       activeUser={activeUser}
     >
       <div className="space-y-6">
-        {/* Toast Notification */}
-        {toast && (
-          <div
-            role="status"
-            className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm shadow-sm ${
-              toast.type === "success"
-                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                : "bg-red-50 border-red-200 text-red-800"
-            }`}
-          >
-            {toast.type === "success" ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-            ) : (
-              <XCircle className="w-4 h-4 shrink-0" />
-            )}
-            <span>{toast.text}</span>
-          </div>
-        )}
-
         {activePage === "master" ? (
           <>
             {/* Data Master Header */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h1 className="text-2xl font-bold text-slate-900">Data Master</h1>
-                <p className="text-sm text-slate-500 mt-1">
+                <h1 className="text-2xl font-bold tracking-tight text-slate-900">Data Master</h1>
+                <p className="mt-1 text-sm text-slate-500">
                   Kelola label dan kategori konten.
                 </p>
               </div>
               <button
                 type="button"
                 disabled
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary-600/45 px-4 py-2 text-sm font-medium text-white cursor-not-allowed shrink-0"
+                className="inline-flex shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-lg bg-blue-600/45 px-4 py-2 text-sm font-medium text-white"
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="h-4 w-4" />
                 Tambah Label
               </button>
             </div>
 
-            {/* Search & Refresh */}
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void fetchData(search);
-                }}
-                className="relative flex-1"
-              >
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            {/* Search Bar */}
+            <div className="flex items-center justify-between gap-4">
+              <div className="relative w-full max-w-sm">
+                <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Cari nama atau deskripsi label..."
-                  className="w-full rounded-xl border border-gray-200 bg-white pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 />
-              </form>
-              <button
-                type="button"
-                onClick={() => void fetchData(search)}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-gray-50 transition-colors"
-              >
-                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-                Segarkan
-              </button>
+              </div>
+              {!loading && (
+                <span className="hidden text-xs font-medium text-slate-400 sm:inline">
+                  {filteredLabels.length} label
+                </span>
+              )}
             </div>
 
             {/* Master Labels Table */}
-            <section className="rounded-xl border border-gray-200 bg-white shadow-xs overflow-hidden">
+            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
               {loading ? (
                 <div className="p-10 text-center text-sm text-slate-500">Memuat data label...</div>
-              ) : labels.length === 0 ? (
-                <div className="p-12 text-center space-y-2">
-                  <Tags className="w-8 h-8 text-slate-300 mx-auto" />
+              ) : filteredLabels.length === 0 ? (
+                <div className="space-y-2 p-12 text-center">
+                  <Tags className="mx-auto h-8 w-8 text-slate-300" />
                   <p className="text-sm font-medium text-slate-700">Belum ada label</p>
                   <p className="text-xs text-slate-500">
-                    Tidak ada kategori label yang tersedia saat ini.
+                    Tidak ada kategori label yang sesuai saat ini.
                   </p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="border-b border-gray-100 bg-gray-50/50">
-                        <th className="text-left px-5 py-3 font-medium text-slate-500">Warna</th>
-                        <th className="text-left px-5 py-3 font-medium text-slate-500">
-                          Nama Label
-                        </th>
-                        <th className="text-left px-5 py-3 font-medium text-slate-500">
-                          Deskripsi
-                        </th>
-                        <th className="text-left px-5 py-3 font-medium text-slate-500">
-                          Penggunaan
-                        </th>
-                        <th className="text-right px-5 py-3 font-medium text-slate-500">Aksi</th>
+                      <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        <th className="px-5 py-3 text-left">Warna</th>
+                        <th className="px-5 py-3 text-left">Nama Label</th>
+                        <th className="px-5 py-3 text-left">Deskripsi</th>
+                        <th className="px-5 py-3 text-left">Penggunaan</th>
+                        <th className="px-5 py-3 text-right">Aksi</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-50">
-                      {labels.map((label) => (
-                        <tr key={label.id} className="hover:bg-gray-50/50 transition-colors">
-                          <td className="px-5 py-3">
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredLabels.map((label) => (
+                        <tr key={label.id} className="transition-colors hover:bg-slate-50/70">
+                          <td className="px-5 py-3.5">
                             <span
-                              className="w-6 h-6 rounded-full inline-block border-2 border-white shadow-sm align-middle"
+                              className="inline-block h-6 w-6 rounded-full border-2 border-white align-middle shadow-sm"
                               style={{ backgroundColor: label.colorHex }}
                             />
                           </td>
-                          <td className="px-5 py-3 font-medium text-slate-800">{label.name}</td>
-                          <td className="px-5 py-3 text-slate-500">{label.description || "—"}</td>
-                          <td className="px-5 py-3">
+                          <td className="px-5 py-3.5 font-medium text-slate-900">{label.name}</td>
+                          <td className="px-5 py-3.5 text-slate-500">{label.description || "—"}</td>
+                          <td className="px-5 py-3.5">
                             <span
-                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${
                                 label.activeTaskCount > 0
-                                  ? "bg-amber-100 text-amber-800"
-                                  : "bg-slate-100 text-slate-600"
+                                  ? "bg-amber-50 text-amber-700 ring-amber-600/20"
+                                  : "bg-slate-100 text-slate-600 ring-slate-500/15"
                               }`}
                             >
                               {label.activeTaskCount > 0
@@ -341,24 +311,24 @@ export default function AdminWorkspacePage() {
                                 : "Tidak digunakan"}
                             </span>
                           </td>
-                          <td className="px-5 py-3">
+                          <td className="px-5 py-3.5">
                             <div className="flex items-center justify-end gap-1">
                               <button
                                 type="button"
                                 disabled
                                 aria-label={`Edit ${label.name}`}
-                                className="p-2 rounded-lg opacity-35 cursor-not-allowed"
+                                className="cursor-not-allowed rounded-lg p-2 opacity-35"
                               >
-                                <Pencil className="w-4 h-4 text-slate-500" />
+                                <Pencil className="h-4 w-4 text-slate-500" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => openDeleteDialog(label)}
-                                className="p-2 rounded-lg hover:bg-red-50 transition-colors"
+                                className="rounded-lg p-2 transition-colors hover:bg-red-50"
                                 title="Hapus"
                                 aria-label={`Hapus ${label.name}`}
                               >
-                                <Trash2 className="w-4 h-4 text-red-500" />
+                                <Trash2 className="h-4 w-4 text-red-500" />
                               </button>
                             </div>
                           </td>
@@ -375,50 +345,49 @@ export default function AdminWorkspacePage() {
             {/* Global Activity Logs View */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h1 className="text-2xl font-bold text-slate-900">Log Aktivitas Global</h1>
-                <p className="text-sm text-slate-500 mt-1">
+                <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                  Log Aktivitas Global
+                </h1>
+                <p className="mt-1 text-sm text-slate-500">
                   Rekam jejak seluruh aktivitas sistem.
                 </p>
               </div>
               <button
                 type="button"
                 disabled
-                className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-slate-400 cursor-not-allowed shrink-0"
+                className="inline-flex shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-400"
               >
-                <Download className="w-4 h-4" />
+                <Download className="h-4 w-4" />
                 Export
               </button>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <div className="flex items-center justify-between gap-4">
+              <div className="relative w-full max-w-sm">
+                <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   value={logSearch}
                   onChange={(e) => setLogSearch(e.target.value)}
                   placeholder="Cari pengguna atau aktivitas..."
-                  className="w-full rounded-xl border border-gray-200 bg-white pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => void fetchData(search)}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-gray-50 transition-colors"
-              >
-                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-                Segarkan
-              </button>
+              {!loading && (
+                <span className="hidden text-xs font-medium text-slate-400 sm:inline">
+                  {filteredLogs.length} aktivitas
+                </span>
+              )}
             </div>
 
-            <section className="rounded-xl border border-gray-200 bg-white shadow-xs overflow-hidden">
+            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
               {loading ? (
                 <div className="p-10 text-center text-sm text-slate-500">
                   Memuat log aktivitas...
                 </div>
               ) : filteredLogs.length === 0 ? (
-                <div className="p-12 text-center space-y-2">
-                  <Shield className="w-8 h-8 text-slate-300 mx-auto" />
+                <div className="space-y-2 p-12 text-center">
+                  <Shield className="mx-auto h-8 w-8 text-slate-300" />
                   <p className="text-sm font-medium text-slate-700">Tidak ada log</p>
                   <p className="text-xs text-slate-500">
                     Belum ada aktivitas yang cocok dengan pencarian.
@@ -428,36 +397,34 @@ export default function AdminWorkspacePage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="border-b border-gray-100 bg-gray-50/50">
-                        <th className="text-left px-5 py-3 font-medium text-slate-500">Waktu</th>
-                        <th className="text-left px-5 py-3 font-medium text-slate-500">
-                          Pengguna
-                        </th>
-                        <th className="text-left px-5 py-3 font-medium text-slate-500">Aksi</th>
-                        <th className="text-left px-5 py-3 font-medium text-slate-500">Detail</th>
+                      <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        <th className="px-5 py-3 text-left">Waktu</th>
+                        <th className="px-5 py-3 text-left">Pengguna</th>
+                        <th className="px-5 py-3 text-left">Aksi</th>
+                        <th className="px-5 py-3 text-left">Detail</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-50">
+                    <tbody className="divide-y divide-slate-100">
                       {filteredLogs.map((log) => (
-                        <tr key={log.id} className="hover:bg-gray-50/50 transition-colors">
-                          <td className="px-5 py-3 text-slate-600 whitespace-nowrap">
+                        <tr key={log.id} className="transition-colors hover:bg-slate-50/70">
+                          <td className="whitespace-nowrap px-5 py-3.5 text-slate-600">
                             {formatDateTime(log.createdAt)}
                           </td>
-                          <td className="px-5 py-3 font-medium text-slate-800 whitespace-nowrap">
+                          <td className="whitespace-nowrap px-5 py-3.5 font-medium text-slate-900">
                             {log.actorName}
                           </td>
-                          <td className="px-5 py-3 whitespace-nowrap">
+                          <td className="whitespace-nowrap px-5 py-3.5">
                             <span
-                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${
                                 log.action === "DELETE"
-                                  ? "bg-red-50 text-red-700"
-                                  : "bg-gray-100 text-gray-700"
+                                  ? "bg-red-50 text-red-700 ring-red-600/15"
+                                  : "bg-slate-100 text-slate-700 ring-slate-500/15"
                               }`}
                             >
                               {ACTION_LABELS[log.action] || log.action}
                             </span>
                           </td>
-                          <td className="px-5 py-3 text-slate-600">{formatAuditDetail(log)}</td>
+                          <td className="px-5 py-3.5 text-slate-600">{formatAuditDetail(log)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -468,6 +435,25 @@ export default function AdminWorkspacePage() {
           </>
         )}
       </div>
+
+      {/* Floating Toast (no layout shift) */}
+      {toast && (
+        <div
+          role="status"
+          className={`fixed bottom-5 right-5 z-50 flex max-w-md items-center gap-2.5 rounded-xl border px-4 py-3 text-sm shadow-lg ${
+            toast.type === "success"
+              ? "border-emerald-200 bg-white text-emerald-800"
+              : "border-red-200 bg-white text-red-800"
+          }`}
+        >
+          {toast.type === "success" ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+          ) : (
+            <XCircle className="h-4 w-4 shrink-0 text-red-600" />
+          )}
+          <span>{toast.text}</span>
+        </div>
+      )}
 
       <DeleteLabelModal
         label={selectedLabel}

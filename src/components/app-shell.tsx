@@ -1,7 +1,17 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Bell, Home, Megaphone, Menu, Shield, Tags, Users, X } from "lucide-react";
+import {
+  Bell,
+  LayoutDashboard,
+  LogOut,
+  Megaphone,
+  Menu,
+  Shield,
+  Tags,
+  Users,
+  X,
+} from "lucide-react";
 import type { UserRecord } from "@/types/uc6";
 
 export type ActivePage = "master" | "logs";
@@ -18,6 +28,24 @@ const ROLE_LABELS: Record<string, string> = {
   MANAGER: "Manager",
   CREATOR: "Creator",
 };
+
+const NAV_GROUPS: Array<{
+  heading: string;
+  items: Array<{ label: string; icon: typeof LayoutDashboard; page?: ActivePage }>;
+}> = [
+  {
+    heading: "Utama",
+    items: [{ label: "Dasbor", icon: LayoutDashboard }],
+  },
+  {
+    heading: "Administrasi",
+    items: [
+      { label: "Manajemen Pengguna", icon: Users },
+      { label: "Data Master", icon: Tags, page: "master" },
+      { label: "Log Aktivitas Global", icon: Shield, page: "logs" },
+    ],
+  },
+];
 
 function getInitials(name: string): string {
   return name
@@ -38,157 +66,158 @@ export default function AppShell({
 
   const displayName = activeUser?.name ?? "Rayhan Admin";
   const displayRole = activeUser ? (ROLE_LABELS[activeUser.role] ?? activeUser.role) : "Admin";
-  const currentBreadcrumb = activePage === "master" ? "Data Master" : "Log Aktivitas Global";
-
-  const navItems: Array<{
-    label: string;
-    icon: typeof Home;
-    page?: ActivePage;
-  }> = [
-    { label: "Dasbor", icon: Home },
-    { label: "Manajemen Pengguna", icon: Users },
-    { label: "Data Master", icon: Tags, page: "master" },
-    { label: "Log Aktivitas Global", icon: Shield, page: "logs" },
-  ];
 
   const sidebarContent = (
-    <div className="flex flex-col h-full">
-      {/* Logo */}
-      <div className="px-5 py-5 flex items-center gap-3 border-b border-white/10">
-        <div className="w-9 h-9 rounded-lg bg-primary-600 flex items-center justify-center shrink-0">
-          <Megaphone className="w-5 h-5 text-white" />
+    <div className="flex h-full flex-col">
+      {/* Brand Header */}
+      <div className="flex h-16 items-center gap-3 border-b border-slate-100 px-5">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
+          <Megaphone className="h-4 w-4" />
         </div>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-sm font-bold text-white truncate">Content Hub</h1>
-          <p className="text-xs text-slate-400">Manajemen Konten</p>
+        <div className="flex min-w-0 flex-col">
+          <span className="truncate text-sm font-bold tracking-tight text-slate-900">
+            Content Hub
+          </span>
+          <span className="truncate text-[11px] text-slate-400">Manajemen Konten</span>
         </div>
         <button
           type="button"
           onClick={() => setSidebarOpen(false)}
-          className="lg:hidden p-1 rounded-lg hover:bg-white/10 transition-colors"
-          aria-label="Tutup menu"
+          aria-label="Tutup menu navigasi"
+          className="ml-auto rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 lg:hidden"
         >
-          <X className="w-5 h-5 text-slate-400" />
+          <X className="h-5 w-5" />
         </button>
       </div>
 
-      {/* Navigation */}
-      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Menu utama">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const isEnabled = Boolean(item.page);
-          const isActive = item.page === activePage;
+      {/* Grouped Navigation */}
+      <nav aria-label="Menu navigasi" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.heading} className="space-y-1">
+            <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              {group.heading}
+            </p>
+            <div className="flex flex-col gap-0.5">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = item.page === activePage;
 
-          if (!isEnabled) {
-            return (
-              <button
-                key={item.label}
-                type="button"
-                disabled
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-500 opacity-50 cursor-not-allowed"
-              >
-                <Icon className="w-5 h-5 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          }
+                if (!item.page) {
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      disabled
+                      className="flex w-full cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-400 opacity-60"
+                    >
+                      <Icon className="h-4 w-4 shrink-0 text-slate-300" />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                }
 
-          return (
-            <button
-              key={item.label}
-              type="button"
-              onClick={() => {
-                if (item.page) onSelectPage(item.page);
-                setSidebarOpen(false);
-              }}
-              aria-current={isActive ? "page" : undefined}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
-                isActive
-                  ? "bg-primary-600/20 text-white border-l-3 border-primary-500"
-                  : "text-slate-400 hover:text-white hover:bg-white/5"
-              }`}
-            >
-              <Icon className={`w-5 h-5 shrink-0 ${isActive ? "text-primary-400" : ""}`} />
-              <span className="truncate">{item.label}</span>
-            </button>
-          );
-        })}
+                return (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => {
+                      if (item.page) onSelectPage(item.page);
+                      setSidebarOpen(false);
+                    }}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-150 ${
+                      isActive
+                        ? "bg-blue-50 font-semibold text-blue-700"
+                        : "font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    }`}
+                  >
+                    <Icon
+                      className={`h-4 w-4 shrink-0 transition-colors ${
+                        isActive ? "text-blue-600" : "text-slate-400"
+                      }`}
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
 
-      {/* User Profile Footer */}
-      <div className="px-3 py-4 border-t border-white/10">
-        <div
-          aria-disabled="true"
-          className="flex items-center gap-3 px-2 py-1.5 rounded-lg opacity-85 cursor-not-allowed"
-        >
-          <div className="w-8 h-8 rounded-full bg-primary-600/30 border border-primary-400/40 text-primary-100 text-xs font-semibold flex items-center justify-center shrink-0">
-            {getInitials(displayName)}
+      {/* Footer / User Identity */}
+      <div className="mt-auto border-t border-slate-200 bg-slate-50/50 p-3">
+        <div className="flex items-center justify-between gap-2 px-1">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-semibold text-blue-700 ring-1 ring-inset ring-blue-600/15">
+              {getInitials(displayName)}
+            </div>
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate text-xs font-semibold text-slate-800">{displayName}</span>
+              <span className="mt-0.5 inline-flex items-center self-start rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-700 ring-1 ring-inset ring-blue-600/10">
+                {displayRole}
+              </span>
+            </div>
           </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-white truncate">{displayName}</p>
-            <span className="inline-block mt-0.5 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium text-slate-300">
-              {displayRole}
-            </span>
-          </div>
+          <button
+            type="button"
+            disabled
+            aria-label="Keluar"
+            className="cursor-not-allowed rounded-md p-1.5 text-slate-400 opacity-50"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
         </div>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Mobile Overlay */}
+    <div className="flex min-h-screen bg-slate-50 text-slate-900">
+      {/* Mobile Backdrop */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          className="fixed inset-0 z-30 bg-slate-900/50 backdrop-blur-[2px] transition-opacity lg:hidden"
           onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
         />
       )}
 
-      {/* Sidebar Mobile */}
+      {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-[260px] bg-sidebar-bg transform transition-transform duration-300 lg:hidden ${
+        className={`fixed inset-y-0 left-0 z-40 flex h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white text-slate-800 transition-transform duration-200 ease-out lg:sticky lg:top-0 lg:z-auto lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         {sidebarContent}
       </aside>
 
-      {/* Sidebar Desktop */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-[260px] lg:fixed lg:inset-y-0 bg-sidebar-bg">
-        {sidebarContent}
-      </aside>
-
       {/* Main Column */}
-      <div className="lg:pl-[260px] flex flex-col min-h-screen">
-        {/* Topbar */}
-        <header className="sticky top-0 z-30 h-16 bg-white/80 backdrop-blur-md border-b border-gray-200">
-          <div className="h-full px-4 sm:px-6 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Topbar (clean, no breadcrumb) */}
+        <header className="sticky top-0 z-20 h-16 border-b border-slate-200 bg-white/85 backdrop-blur-md">
+          <div className="flex h-full items-center justify-between px-4 sm:px-6">
+            <div className="flex items-center gap-3 lg:hidden">
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                className="p-2 rounded-lg hover:bg-gray-100 transition-colors lg:hidden"
                 aria-label="Buka menu navigasi"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 text-slate-700 transition-colors hover:bg-slate-100"
               >
-                <Menu className="w-5 h-5 text-gray-600" />
+                <Menu className="h-5 w-5" />
               </button>
-              <nav className="hidden sm:flex items-center gap-1.5 text-sm" aria-label="Breadcrumb">
-                <span className="text-slate-400 cursor-not-allowed">Dasbor Admin</span>
-                <span className="text-gray-300">/</span>
-                <span className="font-medium text-slate-800">{currentBreadcrumb}</span>
-              </nav>
+              <span className="text-sm font-bold tracking-tight text-slate-800">Content Hub</span>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="ml-auto flex items-center gap-1.5">
               <button
                 type="button"
                 disabled
                 aria-label="Notifikasi"
-                className="relative p-2 rounded-lg opacity-50 cursor-not-allowed"
+                className="relative cursor-not-allowed rounded-lg p-2 opacity-55"
               >
-                <Bell className="w-5 h-5 text-gray-500" />
-                <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500/70 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                <Bell className="h-5 w-5 text-slate-500" />
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500/75 text-[10px] font-bold text-white">
                   3
                 </span>
               </button>
@@ -196,12 +225,12 @@ export default function AppShell({
               <button
                 type="button"
                 disabled
-                className="flex items-center gap-2 p-1.5 rounded-lg opacity-70 cursor-not-allowed"
+                className="flex cursor-not-allowed items-center gap-2 rounded-lg p-1.5 opacity-75"
               >
-                <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-700 text-xs font-semibold flex items-center justify-center">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-xs font-semibold text-blue-700 ring-1 ring-inset ring-blue-600/15">
                   {getInitials(displayName)}
                 </div>
-                <span className="hidden sm:block text-sm font-medium text-slate-700">
+                <span className="hidden text-sm font-medium text-slate-700 sm:block">
                   {displayName}
                 </span>
               </button>
@@ -211,7 +240,7 @@ export default function AppShell({
 
         {/* Page Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          <div className="max-w-7xl mx-auto">{children}</div>
+          <div className="mx-auto max-w-6xl">{children}</div>
         </main>
       </div>
     </div>
